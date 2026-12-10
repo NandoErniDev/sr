@@ -1,5 +1,6 @@
-import { player, cops, traffic, airCops, blocks, BLOCK, ROAD_W } from './state.js';
+import { player, cops, traffic, airCops, blocks, BLOCK } from './state.js';
 import { HELIPAD, helipadReady } from './helipad.js';
+import { paintRoads } from './roads.js';
 
 const SIZE = 180;
 const RANGE = 96;
@@ -57,16 +58,7 @@ export function updateMinimap(dt) {
     }
   }
 
-  c.fillStyle = '#686c63';
-  const roadW = Math.max(4, ROAD_W * k);
-  const gx0 = Math.floor((player.x - RANGE) / BLOCK) * BLOCK;
-  const gz0 = Math.floor((player.z - RANGE) / BLOCK) * BLOCK;
-  for (let gx = gx0; gx <= player.x + RANGE + BLOCK; gx += BLOCK) {
-    c.fillRect(sx(gx) - roadW / 2, 0, roadW, SIZE);
-  }
-  for (let gz = gz0; gz <= player.z + RANGE + BLOCK; gz += BLOCK) {
-    c.fillRect(0, sz(gz) - roadW / 2, SIZE, roadW);
-  }
+  paintRoads(c, sx, sz, k, false);
 
   for (const block of blocks.values()) {
     for (const p of block.pickups) {

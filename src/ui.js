@@ -49,6 +49,12 @@ export function initUI(callbacks = {}) {
     if (actions.toggleSound) actions.toggleSound();
     refreshSound();
   });
+  bind(DOM.btnMapClose, () => {
+    if (actions.closeMap) actions.closeMap();
+  });
+  bind(DOM.btnMapPause, () => {
+    if (actions.map) actions.map();
+  });
   DOM.garageList.addEventListener('click', (event) => {
     const btn = event.target.closest('button[data-car]');
     if (!btn || btn.disabled) return;
@@ -73,6 +79,7 @@ export function setScreen(name) {
   const screens = {
     menu: DOM.menu,
     garage: DOM.garage,
+    map: DOM.cityMap,
     paused: DOM.pause,
     over: DOM.over,
   };

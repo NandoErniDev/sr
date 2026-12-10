@@ -1,6 +1,6 @@
 import {
   THREE, scene, camera, G, player, save, CARS, CAR_BY_ID, DOM, events, cops, traffic, airCops, effects,
-  VIEW_H, WANTED_STEPS, clamp, damp, persist, setSelectedCar, showFatal,
+  VIEW_H, WANTED_STEPS, clamp, damp, persist, setSelectedCar, showFatal, blocks as blocksMap,
 } from './src/state.js';
 import {
   initUI, setScreen, updateHUD, refreshMenu, refreshGarage, toast, popup,
@@ -22,6 +22,10 @@ import {
 } from './src/fx.js';
 import { Sound } from './src/audio.js';
 import { initMinimap, updateMinimap } from './src/minimap.js';
+import { drawCityMap } from './src/mapview.js';
+import {
+  setRoadSeed, nextRoadSeed, roadSeed, roadPaths, verticalCenterX, horizontalCenterZ, nearRoad,
+} from './src/roads.js';
 import { updateAirCops, resetAirCops, damageAirCop } from './src/aircops.js';
 import { HELIPAD, helipadReady } from './src/helipad.js';
 import { useAbility, updateSpecial, resetSpecial, specialState } from './src/special.js';
@@ -33,6 +37,7 @@ const camLook = new THREE.Vector3(0, 0, 32);
 const CAM_OFFSET = new THREE.Vector3(30, 60, 30);
 let lastFrustum = 0;
 let running = false;
+let mapReturn = 'playing';
 
 function setFrustum(viewHeight = VIEW_H) {
   const aspect = window.innerWidth / Math.max(1, window.innerHeight);
@@ -172,6 +177,7 @@ function startRun() {
   if (!running) return;
   Sound.init();
   closeGarageIfOpen();
+  setRoadSeed(nextRoadSeed());
   clearPolice();
   resetAirCops();
   resetSpecial();
@@ -215,6 +221,7 @@ function startRun() {
 
 function goMenu() {
   if (!running) return;
+  setRoadSeed(nextRoadSeed());
   clearPolice();
   resetAirCops();
   resetSpecial();
@@ -304,6 +311,24 @@ function finishRun(reason) {
 
 function closeGarageIfOpen() {
   if (!DOM.garage.classList.contains('hidden')) closeGarage();
+}
+
+function openMap() {
+  if (!running || G.mode === 'map') return;
+  if (G.mode !== 'playing' && G.mode !== 'paused' && G.mode !== 'menu') return;
+  mapReturn = G.mode;
+  G.mode = 'map';
+  input.left = input.right = input.brake = input.drift = input.up = input.down = false;
+  setScreen('map');
+  drawCityMap();
+  Sound.stop();
+}
+
+function closeMap() {
+  if (G.mode !== 'map') return;
+  G.mode = mapReturn;
+  setScreen(mapReturn === 'paused' ? 'paused' : mapReturn === 'menu' ? 'menu' : 'playing');
+  if (G.mode === 'playing') Sound.init();
 }
 
 function selectCar(id) {
@@ -406,11 +431,19 @@ function setupInput() {
     if ((key === 'f' || key === 'F') && !event.repeat && G.mode === 'playing') {
       useAbility();
     }
+    if ((key === 'm' || key === 'M') && !event.repeat) {
+      if (G.mode === 'map') closeMap();
+      else openMap();
+    }
+    if (key === 'Escape' && G.mode === 'map') {
+      closeMap();
+      return;
+    }
     if (key === 'Escape' || key === 'p' || key === 'P') {
       if (G.mode === 'playing') pauseGame();
       else if (G.mode === 'paused') resumeGame();
     }
-    if (key === 'm' || key === 'M') toggleSound();
+    if (key === 'n' || key === 'N') toggleSound();
     if (key === 'r' || key === 'R') {
       if (G.mode === 'playing' || G.mode === 'paused') startRun();
     }
@@ -552,6 +585,8 @@ function boot() {
       interact: toggleRide,
       ability: useAbility,
       toggleSound,
+      map: openMap,
+      closeMap,
       onGarageOpen: () => Sound.ui(),
       onGarageClose: () => refreshMenu(),
     });
@@ -578,12 +613,22 @@ function boot() {
       finishRun,
       damagePlayer,
       toggleRide,
+      openMap,
+      closeMap,
+      drawCityMap,
+      roadSeed,
+      setRoadSeed,
+      roadPaths,
+      verticalCenterX,
+      horizontalCenterZ,
+      nearRoad,
       HELIPAD,
       helipadReady,
       input,
       traffic,
       cops,
       airCops,
+      blocksMap,
       damageAirCop,
       resetAirCops,
       effects,

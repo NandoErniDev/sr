@@ -293,6 +293,32 @@ export function asphaltMaterial() {
   return materialCache.get('asphalt');
 }
 
+const ribbonCanvas = canvas(128, 256);
+{
+  const ctx = ribbonCanvas.getContext('2d');
+  ctx.fillStyle = '#3d4043';
+  ctx.fillRect(0, 0, 128, 256);
+  for (let i = 0; i < 500; i++) {
+    ctx.fillStyle = Math.random() < 0.5 ? 'rgba(255,255,255,.04)' : 'rgba(0,0,0,.07)';
+    ctx.fillRect(Math.random() * 128, Math.random() * 256, 2, 2);
+  }
+  ctx.fillStyle = 'rgba(240,236,214,.9)';
+  ctx.fillRect(7, 0, 4, 256);
+  ctx.fillRect(117, 0, 4, 256);
+  ctx.fillStyle = 'rgba(245,232,178,.9)';
+  ctx.fillRect(61, 14, 6, 86);
+}
+const ribbonTex = finishTexture(ribbonCanvas, [1, 1]);
+
+export function roadRibbonMaterial() {
+  if (!materialCache.has('ribbon')) {
+    materialCache.set('ribbon', new THREE.MeshLambertMaterial({
+      map: ribbonTex, color: 0xffffff, flatShading: true,
+    }));
+  }
+  return materialCache.get('ribbon');
+}
+
 export function facadeMaterial(color) {
   const key = `facade|${color}`;
   if (!materialCache.has(key)) {

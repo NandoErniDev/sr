@@ -1,32 +1,27 @@
 import {
-  THREE, BLOCK, ROAD_W, player, scene, camera, blocks, roadGroup, rngFor, hash2, clamp, SHIELD_TIME,
+  THREE, BLOCK, player, scene, camera, blocks, roadGroup, rngFor, clamp, SHIELD_TIME,
 } from './state.js';
 import {
-  addBox, addShadow, asphaltMaterial, boxGeo, buildCarModel, concreteMaterial,
+  addBox, asphaltMaterial, boxGeo, buildCarModel, concreteMaterial,
   createBarrel, createBill, createBush, createCactus, createFencePanel, createHealthPickup,
   createHouse, createRock, createShieldPickup, createStarPickup, createTree, facadeMaterial, groundMaterial,
-  mat, roadMaterial, roofMaterial,
+  mat, roofMaterial,
 } from './models.js';
 import { HELIPAD } from './helipad.js';
+import { BIOMES, biomeFor } from './biomes.js';
+import {
+  buildRoadNetwork, clearRoadPaths, makeRoadMesh, nearRoad,
+  verticalCenterX, horizontalCenterZ,
+} from './roads.js';
 
 export const worldEvents = {
   onBreak: null,
   onPickup: null,
 };
 
-const BIOMES = {
-  grass: { ground: 0x7cc94b, tree: 'round' },
-  desert: { ground: 0xe4b76e, tree: 'cactus' },
-  city: { ground: 0x7cc94b, pad: true },
-  field: { ground: 0x9dc45a, tree: 'round' },
-};
-
 const BUILDING_COLORS = [0x2f8f86, 0xcf5b43, 0xd8c293, 0x6d8ba5, 0xa6483b, 0x3c6f8f, 0xb48a48];
 const CAR_COLORS = [0x59b7a9, 0xe0a23b, 0xcf5b43, 0x6b8ec9, 0xd9d4c3, 0x4d9a5c];
 
-const roadGeoV = new THREE.PlaneGeometry(ROAD_W, 600);
-const roadGeoH = new THREE.PlaneGeometry(600, ROAD_W);
-const intersectionGeo = new THREE.PlaneGeometry(ROAD_W + 0.2, ROAD_W + 0.2);
 const groundGeoCache = new Map();
 const roadMeshes = [];
 
@@ -36,19 +31,6 @@ function planeMesh(w, d, material) {
   const mesh = new THREE.Mesh(groundGeoCache.get(key), material);
   mesh.rotation.x = -Math.PI / 2;
   return mesh;
-}
-
-export function biomeFor(cx, cz) {
-  if (cx === -1 && cz === 0) return 'field';
-  if (cx === 0 && cz === -1) return 'city';
-  if (cx === -1 && cz === -1) return 'city';
-  if (cx === 0 && cz === 0) return 'city';
-  if (cx === -1 && cz === 0) return 'desert';
-  if (cx === 0 && cz === 1) return 'city';
-  const h = hash2(cx, cz, 61) % 100;
-  if (h < 42) return 'grass';
-  if (h < 73) return 'city';
-  return 'desert';
 }
 
 function addCollider(block, data) {
@@ -92,6 +74,7 @@ function addPickup(block, type, value, x, z) {
 
 function spotFree(block, x, z, r) {
   if (x - r < 16 || x + r > BLOCK - 16 || z - r < 16 || z + r > BLOCK - 16) return false;
+  if (nearRoad(block.cx * BLOCK + x, block.cz * BLOCK + z, r + 2.5)) return false;
   for (const s of block.spots) {
     if ((x - s.x) ** 2 + (z - s.z) ** 2 < (r + s.r) ** 2) return false;
   }
@@ -215,16 +198,20 @@ function addParkedCar(block, rng, x, z, rotY) {
 }
 
 function addHouse(block, rng) {
-  const house = createHouse();
-  const x = 38 + rng() * 40;
-  const z = 36 + rng() * 42;
-  house.position.set(x, 0, z);
-  block.group.add(house);
-  block.spots.push({ x, z, r: 9 });
-  addCollider(block, {
-    x, z, hw: 6, hd: 6.5, mesh: house, kind: 'building', destructible: false,
-  });
-  return { x, z };
+  for (let attempt = 0; attempt < 20; attempt++) {
+    const x = 32 + rng() * 52;
+    const z = 32 + rng() * 52;
+    if (!spotFree(block, x, z, 9.5)) continue;
+    const house = createHouse();
+    house.position.set(x, 0, z);
+    block.group.add(house);
+    block.spots.push({ x, z, r: 9 });
+    addCollider(block, {
+      x, z, hw: 6, hd: 6.5, mesh: house, kind: 'building', destructible: false,
+    });
+    return { x, z };
+  }
+  return null;
 }
 
 function populateCity(block, rng) {
@@ -354,6 +341,14 @@ function populateDesert(block, rng) {
   }
 }
 
+function roadLocalX(block, line, localZ, offset = 0) {
+  return verticalCenterX(block.cz * BLOCK + localZ, line) - block.cx * BLOCK + offset;
+}
+
+function roadLocalZ(block, line, localX, offset = 0) {
+  return horizontalCenterZ(block.cx * BLOCK + localX, line) - block.cz * BLOCK + offset;
+}
+
 function addRoadMoney(block, rng) {
   const force = block.cx === 0;
   const west = force || rng() < 0.62;
@@ -361,20 +356,23 @@ function addRoadMoney(block, rng) {
   for (let i = 0; i < count; i++) {
     const along = 20 + i * (24 + rng() * 6) + rng() * 6;
     if (along > BLOCK - 18) break;
-    if (west) addPickup(block, 'bill', 10, (rng() - 0.5) * 3.2, along);
-    else addPickup(block, 'bill', 10, along, (rng() - 0.5) * 3.2);
+    if (west) addPickup(block, 'bill', 10, roadLocalX(block, block.cx, along, (rng() - 0.5) * 3.2), along);
+    else addPickup(block, 'bill', 10, along, roadLocalZ(block, block.cz, along, (rng() - 0.5) * 3.2));
   }
   if (rng() < 0.07) {
-    if (west) addPickup(block, 'star', 30, (rng() - 0.5) * 2, 30 + rng() * 60);
-    else addPickup(block, 'star', 30, 30 + rng() * 60, (rng() - 0.5) * 2);
+    const along = 30 + rng() * 60;
+    if (west) addPickup(block, 'star', 30, roadLocalX(block, block.cx, along, (rng() - 0.5) * 2), along);
+    else addPickup(block, 'star', 30, along, roadLocalZ(block, block.cz, along, (rng() - 0.5) * 2));
   }
   if (rng() < 0.055) {
-    if (west) addPickup(block, 'health', 30, (rng() - 0.5) * 2, 30 + rng() * 60);
-    else addPickup(block, 'health', 30, 30 + rng() * 60, (rng() - 0.5) * 2);
+    const along = 30 + rng() * 60;
+    if (west) addPickup(block, 'health', 30, roadLocalX(block, block.cx, along, (rng() - 0.5) * 2), along);
+    else addPickup(block, 'health', 30, along, roadLocalZ(block, block.cz, along, (rng() - 0.5) * 2));
   }
   if (rng() < 0.06) {
-    if (west) addPickup(block, 'shield', SHIELD_TIME, (rng() - 0.5) * 2.4, 30 + rng() * 60);
-    else addPickup(block, 'shield', SHIELD_TIME, 30 + rng() * 60, (rng() - 0.5) * 2.4);
+    const along = 30 + rng() * 60;
+    if (west) addPickup(block, 'shield', SHIELD_TIME, roadLocalX(block, block.cx, along, (rng() - 0.5) * 2.4), along);
+    else addPickup(block, 'shield', SHIELD_TIME, along, roadLocalZ(block, block.cz, along, (rng() - 0.5) * 2.4));
   }
 }
 
@@ -402,13 +400,13 @@ function buildBlock(cx, cz) {
   addRoadMoney(block, rng);
 
   if (cx === 0 && cz === -1) {
-    addPickup(block, 'star', 30, 1.5, 84);
-    addPickup(block, 'bill', 10, -1, 100);
+    addPickup(block, 'star', 30, roadLocalX(block, 0, 84, 1.5), 84);
+    addPickup(block, 'bill', 10, roadLocalX(block, 0, 100, -1), 100);
   }
   if (cx === 0 && cz === 0) {
-    addPickup(block, 'bill', 10, 1.4, 18);
-    addPickup(block, 'health', 30, -1.2, 70);
-    addPickup(block, 'shield', SHIELD_TIME, 3.2, 28);
+    addPickup(block, 'bill', 10, roadLocalX(block, 0, 18, 1.4), 18);
+    addPickup(block, 'health', 30, roadLocalX(block, 0, 70, -1.2), 70);
+    addPickup(block, 'shield', SHIELD_TIME, roadLocalX(block, 0, 28, 3.2), 28);
   }
 
   blocks.set(key, block);
@@ -419,8 +417,10 @@ export function clearWorld() {
     scene.remove(block.group);
   }
   blocks.clear();
+  for (const mesh of roadMeshes) mesh.geometry.dispose();
   roadGroup.clear();
   roadMeshes.length = 0;
+  clearRoadPaths();
 }
 
 export function updateWorld(force = false) {
@@ -443,34 +443,90 @@ export function updateWorld(force = false) {
 }
 updateWorld.center = null;
 
-function buildRoads(cx, cz) {
-  roadGroup.clear();
-  roadMeshes.length = 0;
-  const centerZ = (cz + 0.5) * BLOCK;
-  const centerX = (cx + 0.5) * BLOCK;
-  for (let i = cx - 2; i <= cx + 2; i++) {
-    const mesh = new THREE.Mesh(roadGeoV, roadMaterial(false));
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(i * BLOCK, 0.055, centerZ);
-    roadGroup.add(mesh);
-    roadMeshes.push(mesh);
-  }
-  for (let j = cz - 2; j <= cz + 2; j++) {
-    const mesh = new THREE.Mesh(roadGeoH, roadMaterial(true));
-    mesh.rotation.x = -Math.PI / 2;
-    mesh.position.set(centerX, 0.058, j * BLOCK);
-    roadGroup.add(mesh);
-    roadMeshes.push(mesh);
-  }
-  for (let i = cx - 2; i <= cx + 2; i++) {
-    for (let j = cz - 2; j <= cz + 2; j++) {
-      const mesh = new THREE.Mesh(intersectionGeo, asphaltMaterial());
-      mesh.rotation.x = -Math.PI / 2;
-      mesh.position.set(i * BLOCK, 0.066, j * BLOCK);
-      roadGroup.add(mesh);
-      roadMeshes.push(mesh);
+function segmentCross(a, b, c, d) {
+  const rx = b.x - a.x;
+  const rz = b.z - a.z;
+  const sx = d.x - c.x;
+  const sz = d.z - c.z;
+  const den = rx * sz - rz * sx;
+  if (Math.abs(den) < 0.00001) return null;
+  const qx = c.x - a.x;
+  const qz = c.z - a.z;
+  const t = (qx * sz - qz * sx) / den;
+  const u = (qx * rz - qz * rx) / den;
+  if (t < 0 || t > 1 || u < 0 || u > 1) return null;
+  return { x: a.x + rx * t, z: a.z + rz * t };
+}
+
+function buildJunctionMesh(points) {
+  if (!points.length) return null;
+  const positions = [];
+  const normals = [];
+  const indices = [];
+  const radius = 8.6;
+  const segments = 18;
+  for (const p of points) {
+    const base = positions.length / 3;
+    positions.push(p.x, 0.06, p.z);
+    normals.push(0, 1, 0);
+    for (let i = 0; i < segments; i++) {
+      const a = (i / segments) * Math.PI * 2;
+      positions.push(p.x + Math.cos(a) * radius, 0.06, p.z + Math.sin(a) * radius);
+      normals.push(0, 1, 0);
+    }
+    for (let i = 0; i < segments; i++) {
+      const a = base + 1 + i;
+      const b = base + 1 + ((i + 1) % segments);
+      indices.push(base, b, a);
     }
   }
+  const geo = new THREE.BufferGeometry();
+  geo.setAttribute('position', new THREE.Float32BufferAttribute(positions, 3));
+  geo.setAttribute('normal', new THREE.Float32BufferAttribute(normals, 3));
+  geo.setIndex(indices);
+  geo.computeBoundingSphere();
+  return new THREE.Mesh(geo, asphaltMaterial());
+}
+
+function addJunctions(paths) {
+  const points = [];
+  for (let i = 0; i < paths.length; i++) {
+    const a = paths[i].points;
+    for (let j = i + 1; j < paths.length; j++) {
+      const b = paths[j].points;
+      for (let m = 0; m < a.length - 1; m++) {
+        for (let n = 0; n < b.length - 1; n++) {
+          const hit = segmentCross(a[m], a[m + 1], b[n], b[n + 1]);
+          if (!hit) continue;
+          let duplicate = false;
+          for (const p of points) {
+            if ((p.x - hit.x) ** 2 + (p.z - hit.z) ** 2 < 36) { duplicate = true; break; }
+          }
+          if (!duplicate) points.push(hit);
+        }
+      }
+    }
+  }
+  const mesh = buildJunctionMesh(points);
+  if (mesh) {
+    roadGroup.add(mesh);
+    roadMeshes.push(mesh);
+  }
+}
+
+function buildRoads(cx, cz) {
+  for (const mesh of roadMeshes) mesh.geometry.dispose();
+  roadGroup.clear();
+  roadMeshes.length = 0;
+  const paths = buildRoadNetwork(cx, cz);
+  let index = 0;
+  for (const path of paths) {
+    const mesh = makeRoadMesh(path.points, path.width, 0.055 + (index++ % 5) * 0.0006);
+    if (!mesh) continue;
+    roadGroup.add(mesh);
+    roadMeshes.push(mesh);
+  }
+  addJunctions(paths);
 }
 
 export function destroyCollider(c) {

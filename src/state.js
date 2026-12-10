@@ -4,6 +4,9 @@ export { THREE };
 
 export const BLOCK = 120;
 export const ROAD_W = 12;
+
+// Wird bei jedem Run neu gesetzt, damit Stadt und Strassen zufaellig sind.
+export const world = { seed: (Math.random() * 0x100000000) >>> 0 };
 export const VIEW_H = 86;
 export const SKID_MAX = 700;
 
@@ -288,6 +291,10 @@ export const DOM = {
   garageList: document.getElementById('garageList'),
   garageCash: document.getElementById('garageCash'),
   btnGarageClose: document.getElementById('btnGarageClose'),
+  cityMap: document.getElementById('cityMap'),
+  mapSeed: document.getElementById('mapSeed'),
+  btnMapClose: document.getElementById('btnMapClose'),
+  btnMapPause: document.getElementById('btnMapPause'),
   pause: document.getElementById('pause'),
   btnResume: document.getElementById('btnResume'),
   btnRestartPause: document.getElementById('btnRestartPause'),
@@ -357,7 +364,7 @@ export function hash2(x, y, s = 0) {
 }
 
 export function rngFor(cx, cz, salt = 17) {
-  return mulberry32(hash2(cx, cz, salt));
+  return mulberry32(hash2(cx, cz, salt + world.seed));
 }
 
 export function randomRange(rng, min, max) {

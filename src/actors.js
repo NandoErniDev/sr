@@ -1,5 +1,5 @@
 import {
-  THREE, G, player, traffic, cops, scene, save, CAR_BY_ID, BLOCK, ROAD_W,
+  THREE, G, player, traffic, cops, scene, save, CAR_BY_ID, BLOCK,
   clamp, damp, wrapAngle, events, dist2, abilityForKind, ABILITY_COOLDOWN,
   registerCombo, comboMultiplier, SHIELD_TIME,
 } from './state.js';
@@ -11,6 +11,7 @@ import {
 import { Sound } from './audio.js';
 import { toast } from './ui.js';
 import { HELIPAD, initHelipad, resetHelipad, takeHelipadHeli, helipadReady } from './helipad.js';
+import { onRoadAt, verticalCenterX, horizontalCenterZ } from './roads.js';
 
 const TRAFFIC_COLORS = [0x5cb9ab, 0xe0a23b, 0xcf5b43, 0x7194cf, 0xd8d3c1, 0x5a9d61, 0xb26ba8];
 const TRAFFIC_KINDS = ['sedan', 'sedan', 'sedan', 'muscle', 'pickup', 'suv'];
@@ -20,9 +21,7 @@ const WALK_SPRINT = 10.4;
 const RIDE_RANGE = 5.2;
 
 export function isOnRoad(x, z) {
-  const dx = Math.abs(x - Math.round(x / BLOCK) * BLOCK);
-  const dz = Math.abs(z - Math.round(z / BLOCK) * BLOCK);
-  return dx < ROAD_W / 2 + 1.2 || dz < ROAD_W / 2 + 1.2;
+  return onRoadAt(x, z);
 }
 
 export function resetPlayerCar() {
@@ -678,16 +677,23 @@ function roadSpawn(forced = null) {
   if (forced) return forced;
   const vertical = Math.random() < 0.5;
   const dir = Math.random() < 0.5 ? 1 : -1;
+  const lane = dir > 0 ? -3.2 : 3.2;
   if (vertical) {
-    const k = Math.round((player.x + (Math.random() * 2 - 1) * BLOCK) / BLOCK);
-    const x = k * BLOCK + (dir > 0 ? -3.2 : 3.2);
-    let z = player.z + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 90);
-    return { x, z, yaw: dir > 0 ? 0 : Math.PI, vertical: true };
+    const line = Math.round((player.x + (Math.random() * 2 - 1) * BLOCK) / BLOCK);
+    const z = player.z + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 90);
+    return {
+      x: verticalCenterX(z, line) + lane, z,
+      yaw: dir > 0 ? 0 : Math.PI,
+      road: { axis: 'z', line, dir, lane },
+    };
   }
-  const k = Math.round((player.z + (Math.random() * 2 - 1) * BLOCK) / BLOCK);
-  const z = k * BLOCK + (dir > 0 ? -3.2 : 3.2);
-  let x = player.x + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 90);
-  return { x, z, yaw: dir > 0 ? Math.PI / 2 : -Math.PI / 2, vertical: false };
+  const line = Math.round((player.z + (Math.random() * 2 - 1) * BLOCK) / BLOCK);
+  const x = player.x + (Math.random() < 0.5 ? -1 : 1) * (40 + Math.random() * 90);
+  return {
+    x, z: horizontalCenterZ(x, line) + lane,
+    yaw: dir > 0 ? Math.PI / 2 : -Math.PI / 2,
+    road: { axis: 'x', line, dir, lane },
+  };
 }
 
 function makeTrafficCar(pos) {
@@ -712,13 +718,22 @@ function makeTrafficCar(pos) {
     name: 'CIVIL',
     health: 75,
     maxHealth: 75,
+    road: pos.road || null,
   };
 }
 
 export function initTraffic() {
   clearTraffic();
-  traffic.push(makeTrafficCar({ x: -3.2, z: player.z - 34, yaw: 0, vertical: true }));
-  traffic.push(makeTrafficCar({ x: 3.2, z: player.z - 100, yaw: Math.PI, vertical: true }));
+  const z1 = player.z - 34;
+  traffic.push(makeTrafficCar({
+    x: verticalCenterX(z1, 0) - 3.2, z: z1, yaw: 0,
+    road: { axis: 'z', line: 0, dir: 1, lane: -3.2 },
+  }));
+  const z2 = player.z - 100;
+  traffic.push(makeTrafficCar({
+    x: verticalCenterX(z2, 0) + 3.2, z: z2, yaw: Math.PI,
+    road: { axis: 'z', line: 0, dir: -1, lane: 3.2 },
+  }));
   for (let i = 0; i < 4; i++) {
     const pos = roadSpawn();
     if (dist2(pos.x, pos.z, player.x, player.z) < 26 ** 2) continue;
@@ -740,6 +755,7 @@ function respawnTraffic(car) {
   car.yaw = pos.yaw;
   car.speed = 7 + Math.random() * 6;
   car.stopped = 0;
+  car.road = pos.road || null;
   car.mesh.position.set(car.x, 0, car.z);
   car.mesh.rotation.y = car.yaw;
 }
@@ -749,6 +765,17 @@ export function updateTraffic(dt, t) {
   for (const car of traffic) {
     if (car.stopped > 0) {
       car.stopped -= dt;
+    } else if (car.road) {
+      const road = car.road;
+      if (road.axis === 'z') {
+        car.z += road.dir * car.speed * dt;
+        car.x = verticalCenterX(car.z, road.line) + road.lane;
+        car.yaw = road.dir > 0 ? 0 : Math.PI;
+      } else {
+        car.x += road.dir * car.speed * dt;
+        car.z = horizontalCenterZ(car.x, road.line) + road.lane;
+        car.yaw = road.dir > 0 ? Math.PI / 2 : -Math.PI / 2;
+      }
     } else {
       car.x += Math.sin(car.yaw) * car.speed * dt;
       car.z += Math.cos(car.yaw) * car.speed * dt;
