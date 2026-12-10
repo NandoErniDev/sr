@@ -141,8 +141,9 @@ function killCop(cop) {
   });
   if (cop.type === 'tank') tankSpawned = false;
   const mult = registerCombo();
+  cop.awardedCash = Math.round(cop.cash * mult);
   G.copsKilled += 1;
-  G.cash += Math.round(cop.cash * mult);
+  G.cash += cop.awardedCash;
   spawnExplosion(cop.x, cop.z, cop.type === 'tank' ? 1.8 : 1);
   Sound.explosion();
   if (events.onCopKilled) events.onCopKilled(cop);

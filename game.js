@@ -139,7 +139,7 @@ function updateScoreAndWanted() {
 
 function onCopKilled(cop) {
   const s = cop.type === 'tank' ? 200 : cop.type === 'army' ? 100 : cop.type === 'swat' ? 60 : 30;
-  popup(`+$${cop.cash}`, cop.x, 2.1, cop.z, 'cash');
+  popup(`+$${cop.awardedCash || cop.cash}`, cop.x, 2.1, cop.z, 'cash');
   if (s >= 60) toast(`${cop.type === 'tank' ? 'PANZER' : cop.type === 'army' ? 'NATIONALGUARD' : 'SWAT'} ZERSTÖRT`, '', 1.2);
 }
 

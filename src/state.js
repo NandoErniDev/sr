@@ -72,7 +72,9 @@ export const CARS = [
 export const CAR_BY_ID = (id) => CARS.find((c) => c.id === id) || CARS[0];
 
 export const ABILITY_NAMES = { boost: 'TURBO', ram: 'RAMME', cannon: 'KANONE', rockets: 'RAKETEN' };
-export const ABILITY_COOLDOWN = { boost: 8, ram: 9, cannon: 1.8, rockets: 2.4 };
+export const ABILITY_COOLDOWN = { boost: 8, ram: 9, cannon: 2.8, rockets: 2.4 };
+export const SHIELD_TIME = 8;
+export const COMBO_WINDOW = 4.5;
 
 export function abilityForKind(kind) {
   if (kind === 'tank') return 'cannon';
@@ -91,7 +93,7 @@ export function comboMultiplier() {
 
 export function registerCombo() {
   G.combo += 1;
-  G.comboT = 4.5;
+  G.comboT = COMBO_WINDOW;
   if (G.combo > G.comboBest) G.comboBest = G.combo;
   return comboMultiplier();
 }

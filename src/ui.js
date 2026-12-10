@@ -1,7 +1,14 @@
 import {
   THREE, DOM, CARS, CAR_BY_ID, save, G, player, camera, clamp, formatMoney,
-  abilityForKind, ABILITY_NAMES, comboMultiplier,
+  abilityForKind, ABILITY_NAMES, comboMultiplier, COMBO_WINDOW,
 } from './state.js';
+
+const ABILITY_HINTS = {
+  boost: 'Mehr Tempo',
+  ram: 'Zerstört Polizei und Props',
+  cannon: 'Feuert eine Granate',
+  rockets: 'Zielt auf Polizei-Helikopter',
+};
 
 let actions = {};
 let garageFrom = 'menu';
@@ -171,7 +178,7 @@ function updateCombo() {
   if (DOM.hudComboX) DOM.hudComboX.textContent = `×${comboMultiplier()}`;
   if (DOM.hudComboCount) DOM.hudComboCount.textContent = `KOMBO ${G.combo}`;
   if (DOM.hudComboFill) {
-    DOM.hudComboFill.style.transform = `scaleX(${clamp(G.comboT / 4.5, 0, 1).toFixed(3)})`;
+    DOM.hudComboFill.style.transform = `scaleX(${clamp(G.comboT / COMBO_WINDOW, 0, 1).toFixed(3)})`;
   }
 }
 
@@ -271,6 +278,7 @@ export function refreshGarage() {
     const armor = Math.round(clamp(car.health / 200, 0, 1) * 100);
     const ability = car.ability || abilityForKind(car.kind);
     const abilityName = car.abilityName || ABILITY_NAMES[ability] || 'SPEZIAL';
+    const abilityHint = ABILITY_HINTS[ability] || '';
     return `
       <article class="car-card ${selected ? 'selected' : ''} ${owned ? 'owned' : ''}">
         <div class="car-preview">
@@ -282,7 +290,7 @@ export function refreshGarage() {
         </div>
         <h3>${car.name}</h3>
         <p class="car-tag">${owned ? (selected ? 'AKTIV' : 'FREIGESCHALTET') : car.tag}</p>
-        <div class="car-ability ability-${ability}"><span aria-hidden="true"></span>${abilityName}</div>
+        <div class="car-ability ability-${ability}" title="${abilityHint}"><span aria-hidden="true"></span>${abilityName}</div>
         <div class="car-stats">
           <div><span>TEMPO</span><i><em style="width:${speed}%"></em></i></div>
           <div><span>GRIP</span><i><em style="width:${grip}%"></em></i></div>

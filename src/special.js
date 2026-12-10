@@ -1,6 +1,6 @@
 import {
   THREE, scene, G, player, cops, traffic, airCops, clamp, wrapAngle, dist2,
-  ABILITY_COOLDOWN, abilityForKind,
+  ABILITY_COOLDOWN, abilityForKind, SHIELD_TIME,
 } from './state.js';
 import { damageCop } from './police.js';
 import { damageAirCop } from './aircops.js';
@@ -206,7 +206,7 @@ function updateShield(dt) {
   const flash = player.shieldFlash > 0 ? player.shieldFlash * 0.5 : 0;
   const scale = 1 + Math.sin(performance.now() * 0.006) * 0.04 + flash;
   mesh.scale.setScalar(scale);
-  mesh.material.opacity = 0.16 + Math.min(0.28, (player.shieldT / 8) * 0.16) + flash * 0.4;
+  mesh.material.opacity = 0.16 + Math.min(0.28, (player.shieldT / SHIELD_TIME) * 0.16) + flash * 0.4;
   mesh.rotation.y += dt * 0.7;
 }
 

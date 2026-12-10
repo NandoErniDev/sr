@@ -1,7 +1,7 @@
 import {
   THREE, G, player, traffic, cops, scene, save, CAR_BY_ID, BLOCK, ROAD_W,
   clamp, damp, wrapAngle, events, dist2, abilityForKind, ABILITY_COOLDOWN,
-  registerCombo, comboMultiplier,
+  registerCombo, comboMultiplier, SHIELD_TIME,
 } from './state.js';
 import { buildCarModel, buildPersonModel, updateCarWheels } from './models.js';
 import { destroyCollider, eachColliderNear, pointBlocked, worldEvents } from './world.js';
@@ -510,7 +510,6 @@ function enterRide() {
   const ability = abilityForKind(kind);
   player.ability = ability;
   player.abilityMax = ABILITY_COOLDOWN[ability] || 8;
-  player.abilityCd = 0;
   player.maxHealth = maxHealth;
   player.health = health;
   player.onFoot = false;
@@ -616,7 +615,7 @@ worldEvents.onPickup = (pickup) => {
     G.starScore += pickup.value;
     Sound.star();
   } else if (pickup.type === 'shield') {
-    player.shieldT = pickup.value || 8;
+    player.shieldT = pickup.value || SHIELD_TIME;
     player.shieldFlash = 0.4;
     Sound.shield();
   } else {

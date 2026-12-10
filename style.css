@@ -1329,12 +1329,24 @@ button {
 .car-action { padding: 8px 6px; }
 .garage-list { gap: 12px; }
 
+.garage-card { display: flex; flex-direction: column; overflow: hidden; }
+.garage-head, .garage-foot { flex: 0 0 auto; }
+.garage-list { overflow-y: auto; min-height: 0; padding: 2px 2px 6px; }
+
 @media (max-width: 620px) {
   .over-stats { grid-template-columns: repeat(2, 1fr); }
-  .hud-ability { padding: 7px 10px 8px 7px; gap: 7px; }
+  .hud-ability { padding: 7px 10px 8px 7px; gap: 7px; bottom: clamp(84px, 10vh, 104px); right: 12px; }
   .hud-ability kbd { min-width: 28px; height: 28px; font-size: 13px; }
   .ability-text b { font-size: 13px; }
   .ability-text em { font-size: 8px; }
   .hud-combo { top: 54px; }
+  .toast { top: 112px; }
+}
+
+@media (max-width: 360px) {
+  .hud-ability { padding: 6px 8px 7px 6px; gap: 6px; }
+  .hud-ability kbd { min-width: 26px; height: 26px; font-size: 12px; }
+  .ability-text b { font-size: 12px; }
+  .ability-text em { font-size: 7px; letter-spacing: 0.12em; }
 }
 

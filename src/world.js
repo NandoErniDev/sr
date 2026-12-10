@@ -1,5 +1,5 @@
 import {
-  THREE, BLOCK, ROAD_W, player, scene, camera, blocks, roadGroup, rngFor, hash2, clamp,
+  THREE, BLOCK, ROAD_W, player, scene, camera, blocks, roadGroup, rngFor, hash2, clamp, SHIELD_TIME,
 } from './state.js';
 import {
   addBox, addShadow, asphaltMaterial, boxGeo, buildCarModel, concreteMaterial,
@@ -373,8 +373,8 @@ function addRoadMoney(block, rng) {
     else addPickup(block, 'health', 30, 30 + rng() * 60, (rng() - 0.5) * 2);
   }
   if (rng() < 0.06) {
-    if (west) addPickup(block, 'shield', 8, (rng() - 0.5) * 2.4, 30 + rng() * 60);
-    else addPickup(block, 'shield', 8, 30 + rng() * 60, (rng() - 0.5) * 2.4);
+    if (west) addPickup(block, 'shield', SHIELD_TIME, (rng() - 0.5) * 2.4, 30 + rng() * 60);
+    else addPickup(block, 'shield', SHIELD_TIME, 30 + rng() * 60, (rng() - 0.5) * 2.4);
   }
 }
 
@@ -408,7 +408,7 @@ function buildBlock(cx, cz) {
   if (cx === 0 && cz === 0) {
     addPickup(block, 'bill', 10, 1.4, 18);
     addPickup(block, 'health', 30, -1.2, 70);
-    addPickup(block, 'shield', 8, 3.2, 28);
+    addPickup(block, 'shield', SHIELD_TIME, 3.2, 28);
   }
 
   blocks.set(key, block);
