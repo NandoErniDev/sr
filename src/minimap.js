@@ -71,7 +71,9 @@ export function updateMinimap(dt) {
   for (const block of blocks.values()) {
     for (const p of block.pickups) {
       if (p.taken || !near(p.x, p.z)) continue;
-      c.fillStyle = p.type === 'bill' ? '#ffd23f' : p.type === 'health' ? '#66e06a' : '#fff3b0';
+      c.fillStyle = p.type === 'bill' ? '#ffd23f'
+        : p.type === 'health' ? '#66e06a'
+          : p.type === 'shield' ? '#5fe6ff' : '#fff3b0';
       c.beginPath();
       c.arc(sx(p.x), sz(p.z), p.type === 'bill' ? 1.4 : 2.2, 0, Math.PI * 2);
       c.fill();

@@ -1,6 +1,7 @@
 import {
   THREE, G, player, traffic, cops, scene, save, CAR_BY_ID, BLOCK, ROAD_W,
-  clamp, damp, wrapAngle, events, dist2,
+  clamp, damp, wrapAngle, events, dist2, abilityForKind, ABILITY_COOLDOWN,
+  registerCombo, comboMultiplier,
 } from './state.js';
 import { buildCarModel, buildPersonModel, updateCarWheels } from './models.js';
 import { destroyCollider, eachColliderNear, pointBlocked, worldEvents } from './world.js';
@@ -12,6 +13,7 @@ import { toast } from './ui.js';
 import { HELIPAD, initHelipad, resetHelipad, takeHelipadHeli, helipadReady } from './helipad.js';
 
 const TRAFFIC_COLORS = [0x5cb9ab, 0xe0a23b, 0xcf5b43, 0x7194cf, 0xd8d3c1, 0x5a9d61, 0xb26ba8];
+const TRAFFIC_KINDS = ['sedan', 'sedan', 'sedan', 'muscle', 'pickup', 'suv'];
 const RIDE_NAMES = { police: 'POLIZEI', swat: 'SWAT', army: 'NATIONALGARDE', tank: 'PANZER' };
 const WALK_SPEED = 7.2;
 const WALK_SPRINT = 10.4;
@@ -34,6 +36,12 @@ export function resetPlayerCar() {
   player.rideKind = cfg.kind;
   player.rideColor = cfg.color;
   player.rideAccent = cfg.accent;
+  const ability = abilityForKind(cfg.kind);
+  player.ability = ability;
+  player.abilityMax = ABILITY_COOLDOWN[ability] || 8;
+  player.abilityCd = 0;
+  player.boostT = 0;
+  player.ramT = 0;
   player.onFoot = false;
   player.altitude = 0;
   player.landing = false;
@@ -122,10 +130,11 @@ export function updatePlayer(dt, input) {
   const steerIn = (input.left ? 1 : 0) - (input.right ? 1 : 0);
   player.steer = damp(player.steer, steerIn, 8.5, dt);
 
-  const top = player.activeTop * (onRoad ? 1 : 0.72) * (input.drift ? 0.94 : 1);
+  const boosting = player.boostT > 0;
+  const top = player.activeTop * (onRoad ? 1 : 0.72) * (input.drift ? 0.94 : 1) * (boosting ? 1.55 : 1);
   let target = top;
   if (input.brake) target = -9.5;
-  player.speed = damp(player.speed, target, input.brake ? 3.2 : 1.42, dt);
+  player.speed = damp(player.speed, target, input.brake ? 3.2 : boosting ? 3.6 : 1.42, dt);
 
   const moving = Math.abs(player.speed) > 0.5;
   const gripFactor = clamp(Math.abs(player.speed) / 18, 0, 1);
@@ -446,13 +455,13 @@ function enterRide() {
     x = data.x;
     z = data.z;
     yaw = data.yaw;
-    top = 26;
+    top = data.top || 26;
     name = 'CIVIL';
-    kind = 'sedan';
+    kind = data.kind || 'sedan';
     color = data.color || 0x5cb9ab;
     accent = 0x1c1c1c;
-    maxHealth = 75;
-    health = 75;
+    maxHealth = data.maxHealth || 75;
+    health = maxHealth;
   } else if (target.type === 'heli') {
     mesh = takeHelipadHeli();
     if (!mesh) {
@@ -498,6 +507,10 @@ function enterRide() {
   player.rideKind = kind;
   player.rideColor = color;
   player.rideAccent = accent;
+  const ability = abilityForKind(kind);
+  player.ability = ability;
+  player.abilityMax = ABILITY_COOLDOWN[ability] || 8;
+  player.abilityCd = 0;
   player.maxHealth = maxHealth;
   player.health = health;
   player.onFoot = false;
@@ -602,6 +615,10 @@ worldEvents.onPickup = (pickup) => {
   } else if (pickup.type === 'star') {
     G.starScore += pickup.value;
     Sound.star();
+  } else if (pickup.type === 'shield') {
+    player.shieldT = pickup.value || 8;
+    player.shieldFlash = 0.4;
+    Sound.shield();
   } else {
     player.health = Math.min(player.maxHealth, player.health + pickup.value);
     Sound.repair();
@@ -610,8 +627,10 @@ worldEvents.onPickup = (pickup) => {
 };
 
 worldEvents.onBreak = (c) => {
+  const significant = c.explosive || (c.score || 0) >= 3;
+  const mult = significant ? registerCombo() : comboMultiplier();
   G.propScore += c.score || 0;
-  G.cash += c.cash || 0;
+  G.cash += Math.round((c.cash || 0) * mult);
   Sound.crash();
   if (c.explosive) {
     spawnExplosion(c.x, c.z, 0.65);
@@ -624,6 +643,13 @@ worldEvents.onBreak = (c) => {
 
 export function damagePlayer(amount, source = 'hit', force = false) {
   if (G.mode !== 'playing' || player.dead) return;
+  if (player.shieldT > 0) {
+    player.shieldFlash = 0.45;
+    player.hitCd = Math.max(player.hitCd, 0.25);
+    spawnSparks(player.x, player.altitude + 1, player.z, 6);
+    Sound.shield();
+    return;
+  }
   if (!force && player.hitCd > 0) return;
   const dmg = Math.max(1, amount);
   player.health = Math.max(0, player.health - dmg);
@@ -667,10 +693,12 @@ function roadSpawn(forced = null) {
 
 function makeTrafficCar(pos) {
   const color = TRAFFIC_COLORS[Math.floor(Math.random() * TRAFFIC_COLORS.length)];
-  const mesh = buildCarModel('sedan', color, 0x1c1c1c);
+  const kind = TRAFFIC_KINDS[Math.floor(Math.random() * TRAFFIC_KINDS.length)];
+  const mesh = buildCarModel(kind, color, 0x1c1c1c);
   mesh.position.set(pos.x, 0, pos.z);
   mesh.rotation.y = pos.yaw;
   scene.add(mesh);
+  const top = kind === 'suv' ? 24 : kind === 'pickup' ? 25 : kind === 'muscle' ? 29 : 27;
   return {
     mesh,
     x: pos.x,
@@ -680,6 +708,8 @@ function makeTrafficCar(pos) {
     stopped: 0,
     phase: Math.random() * 10,
     color,
+    kind,
+    top,
     name: 'CIVIL',
     health: 75,
     maxHealth: 75,

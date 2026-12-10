@@ -24,6 +24,7 @@ import { Sound } from './src/audio.js';
 import { initMinimap, updateMinimap } from './src/minimap.js';
 import { updateAirCops, resetAirCops, damageAirCop } from './src/aircops.js';
 import { HELIPAD, helipadReady } from './src/helipad.js';
+import { useAbility, updateSpecial, resetSpecial, specialState } from './src/special.js';
 
 let renderer;
 let demoSteer = 0;
@@ -120,7 +121,7 @@ function updateCamera(dt, menuMode = false) {
 }
 
 function computeScore() {
-  G.score = Math.floor(G.runTime) + G.copsKilled * 30 + G.propScore + G.starScore;
+  G.score = Math.floor(G.runTime) + G.copsKilled * 30 + G.propScore + G.starScore + G.comboBest * 25;
 }
 
 function updateScoreAndWanted() {
@@ -145,6 +146,7 @@ function onCopKilled(cop) {
 function onPickup(pickup) {
   if (pickup.type === 'bill') popup(`+$${pickup.value}`, pickup.x, 1.8, pickup.z, 'cash');
   else if (pickup.type === 'star') popup('+30', pickup.x, 1.8, pickup.z);
+  else if (pickup.type === 'shield') popup('SCHILD', pickup.x, 1.8, pickup.z, 'shield');
   else popup('+30 AUTO', pickup.x, 1.8, pickup.z, 'cash');
 }
 
@@ -172,6 +174,7 @@ function startRun() {
   closeGarageIfOpen();
   clearPolice();
   resetAirCops();
+  resetSpecial();
   clearEffects();
   clearWorld();
   resetSkids();
@@ -186,6 +189,9 @@ function startRun() {
   G.copsKilled = 0;
   G.propScore = 0;
   G.starScore = 0;
+  G.combo = 0;
+  G.comboT = 0;
+  G.comboBest = 0;
   G.hurt = 0;
   G.shake = 0;
   G.copTimer = 1.4;
@@ -211,6 +217,7 @@ function goMenu() {
   if (!running) return;
   clearPolice();
   resetAirCops();
+  resetSpecial();
   clearEffects();
   clearWorld();
   resetSkids();
@@ -225,6 +232,9 @@ function goMenu() {
   G.copsKilled = 0;
   G.propScore = 0;
   G.starScore = 0;
+  G.combo = 0;
+  G.comboT = 0;
+  G.comboBest = 0;
   G.hurt = 0;
   G.shake = 0;
   G.overReason = null;
@@ -393,6 +403,9 @@ function setupInput() {
     if ((key === 'e' || key === 'E') && !event.repeat && G.mode === 'playing') {
       toggleRide();
     }
+    if ((key === 'f' || key === 'F') && !event.repeat && G.mode === 'playing') {
+      useAbility();
+    }
     if (key === 'Escape' || key === 'p' || key === 'P') {
       if (G.mode === 'playing') pauseGame();
       else if (G.mode === 'paused') resumeGame();
@@ -460,6 +473,7 @@ function update(dt, t) {
     updatePickups(dt, t);
     checkArrest(dt);
     updateEffects(dt);
+    updateSpecial(dt);
     updateScoreAndWanted();
     updateCamera(dt, false);
     updateOccluders(dt);
@@ -473,6 +487,7 @@ function update(dt, t) {
   } else if (G.mode === 'dying') {
     updateAirCops(dt, t);
     updateEffects(dt);
+    updateSpecial(dt);
     updateCamera(dt, false);
     updateHUD();
     updateMinimap(dt);
@@ -535,6 +550,7 @@ function boot() {
       selectCar,
       buyCar,
       interact: toggleRide,
+      ability: useAbility,
       toggleSound,
       onGarageOpen: () => Sound.ui(),
       onGarageClose: () => refreshMenu(),
@@ -554,6 +570,8 @@ function boot() {
       startRun,
       goMenu,
       forceWanted,
+      useAbility,
+      specialState,
       spawnCop,
       damageCop,
       updateWorld,

@@ -23,25 +23,78 @@ export const CARS = [
     id: 'pickup', name: 'PICKUP', tag: 'STARTER', kind: 'pickup',
     color: 0xf2b52b, accent: 0x25282a, price: 0,
     top: 28, accel: 12, grip: 7.5, health: 100,
+    ability: 'boost', abilityName: 'TURBO',
   },
   {
     id: 'muscle', name: 'MUSCLE', tag: 'SCHNELL', kind: 'muscle',
     color: 0xef6a2a, accent: 0xfff0cf, price: 250,
     top: 34, accel: 15, grip: 6.0, health: 85,
+    ability: 'boost', abilityName: 'TURBO',
+  },
+  {
+    id: 'rally', name: 'RALLY', tag: 'WENDIG', kind: 'rally',
+    color: 0x2f8fd4, accent: 0xfff2cf, price: 400,
+    top: 33, accel: 15.5, grip: 8.8, health: 95,
+    ability: 'boost', abilityName: 'TURBO',
   },
   {
     id: 'suv', name: '4X4', tag: 'ROBUST', kind: 'suv',
     color: 0x4c7d4a, accent: 0x1d2a1d, price: 600,
     top: 30, accel: 11.5, grip: 9.0, health: 150,
+    ability: 'ram', abilityName: 'RAMME',
   },
   {
     id: 'interceptor', name: 'INTERCEPTOR', tag: 'POLIZEI', kind: 'interceptor',
     color: 0x20242a, accent: 0xf5f2ea, price: 1100,
     top: 37, accel: 16, grip: 7.0, health: 80,
+    ability: 'boost', abilityName: 'TURBO',
+  },
+  {
+    id: 'monster', name: 'MONSTER', tag: 'BRECHER', kind: 'monster',
+    color: 0x8c3fb8, accent: 0xffd23f, price: 1400,
+    top: 27, accel: 10.5, grip: 6.0, health: 200,
+    ability: 'ram', abilityName: 'RAMME',
+  },
+  {
+    id: 'bus', name: 'CITYBUS', tag: 'KOLOSS', kind: 'bus',
+    color: 0xe0a23b, accent: 0x243037, price: 1900,
+    top: 25, accel: 8, grip: 6.2, health: 260,
+    ability: 'ram', abilityName: 'RAMME',
+  },
+  {
+    id: 'tank', name: 'PANZER', tag: 'KRIEG', kind: 'tank',
+    color: 0x6a7454, accent: 0x3f4a37, price: 2600,
+    top: 23, accel: 7, grip: 4.8, health: 420,
+    ability: 'cannon', abilityName: 'KANONE',
   },
 ];
 
 export const CAR_BY_ID = (id) => CARS.find((c) => c.id === id) || CARS[0];
+
+export const ABILITY_NAMES = { boost: 'TURBO', ram: 'RAMME', cannon: 'KANONE', rockets: 'RAKETEN' };
+export const ABILITY_COOLDOWN = { boost: 8, ram: 9, cannon: 1.8, rockets: 2.4 };
+
+export function abilityForKind(kind) {
+  if (kind === 'tank') return 'cannon';
+  if (kind === 'heli') return 'rockets';
+  if (kind === 'suv' || kind === 'monster' || kind === 'bus' || kind === 'swat' || kind === 'army') return 'ram';
+  return 'boost';
+}
+
+export function comboMultiplier() {
+  if (G.combo >= 15) return 5;
+  if (G.combo >= 10) return 4;
+  if (G.combo >= 6) return 3;
+  if (G.combo >= 3) return 2;
+  return 1;
+}
+
+export function registerCombo() {
+  G.combo += 1;
+  G.comboT = 4.5;
+  if (G.combo > G.comboBest) G.comboBest = G.combo;
+  return comboMultiplier();
+}
 
 function read(key, fallback) {
   try {
@@ -100,6 +153,9 @@ export const G = {
   copsKilled: 0,
   propScore: 0,
   starScore: 0,
+  combo: 0,
+  comboT: 0,
+  comboBest: 0,
   hurt: 0,
   shake: 0,
   copTimer: 1.2,
@@ -143,6 +199,14 @@ export const player = {
   maxHealth: 100,
   dead: false,
   hitCd: 0,
+  shieldT: 0,
+  shieldFlash: 0,
+  boostT: 0,
+  ramT: 0,
+  ability: 'boost',
+  abilityCd: 0,
+  abilityMax: 8,
+  boostFxT: 0,
   stuck: 0,
   onRoad: true,
   dustT: 0,
@@ -199,6 +263,16 @@ export const DOM = {
   hudHealth: document.getElementById('hudHealth'),
   hudHealthFill: document.getElementById('hudHealthFill'),
   healthLabel: document.querySelector('#hudHealth .health-label'),
+  hudCombo: document.getElementById('hudCombo'),
+  hudComboX: document.getElementById('hudComboX'),
+  hudComboCount: document.getElementById('hudComboCount'),
+  hudComboFill: document.getElementById('hudComboFill'),
+  hudShield: document.getElementById('hudShield'),
+  hudShieldTime: document.getElementById('hudShieldTime'),
+  btnAbility: document.getElementById('btnAbility'),
+  abilityName: document.getElementById('abilityName'),
+  abilityHint: document.getElementById('abilityHint'),
+  abilityFill: document.getElementById('abilityFill'),
   interact: document.getElementById('hudInteract'),
   interactText: document.getElementById('hudInteractText'),
   btnPause: document.getElementById('btnPause'),
@@ -225,6 +299,7 @@ export const DOM = {
   overCash: document.getElementById('overCash'),
   overDistance: document.getElementById('overDistance'),
   overBest: document.getElementById('overBest'),
+  overCombo: document.getElementById('overCombo'),
   newBest: document.getElementById('newBest'),
   btnRetry: document.getElementById('btnRetry'),
   btnGarageOver: document.getElementById('btnGarageOver'),

@@ -4,7 +4,7 @@ import {
 import {
   addBox, addShadow, asphaltMaterial, boxGeo, buildCarModel, concreteMaterial,
   createBarrel, createBill, createBush, createCactus, createFencePanel, createHealthPickup,
-  createHouse, createRock, createStarPickup, createTree, facadeMaterial, groundMaterial,
+  createHouse, createRock, createShieldPickup, createStarPickup, createTree, facadeMaterial, groundMaterial,
   mat, roadMaterial, roofMaterial,
 } from './models.js';
 import { HELIPAD } from './helipad.js';
@@ -70,6 +70,7 @@ function addPickup(block, type, value, x, z) {
   let mesh;
   if (type === 'bill') mesh = createBill();
   else if (type === 'star') mesh = createStarPickup();
+  else if (type === 'shield') mesh = createShieldPickup();
   else mesh = createHealthPickup();
   mesh.position.set(x, 0, z);
   block.group.add(mesh);
@@ -83,7 +84,7 @@ function addPickup(block, type, value, x, z) {
     phase: Math.random() * Math.PI * 2,
     taken: false,
     block,
-    spin: type === 'bill' || type === 'health',
+    spin: type === 'bill' || type === 'health' || type === 'shield',
   };
   block.pickups.push(p);
   return p;
@@ -371,6 +372,10 @@ function addRoadMoney(block, rng) {
     if (west) addPickup(block, 'health', 30, (rng() - 0.5) * 2, 30 + rng() * 60);
     else addPickup(block, 'health', 30, 30 + rng() * 60, (rng() - 0.5) * 2);
   }
+  if (rng() < 0.06) {
+    if (west) addPickup(block, 'shield', 8, (rng() - 0.5) * 2.4, 30 + rng() * 60);
+    else addPickup(block, 'shield', 8, 30 + rng() * 60, (rng() - 0.5) * 2.4);
+  }
 }
 
 function buildBlock(cx, cz) {
@@ -403,6 +408,7 @@ function buildBlock(cx, cz) {
   if (cx === 0 && cz === 0) {
     addPickup(block, 'bill', 10, 1.4, 18);
     addPickup(block, 'health', 30, -1.2, 70);
+    addPickup(block, 'shield', 8, 3.2, 28);
   }
 
   blocks.set(key, block);
@@ -516,6 +522,7 @@ export function updatePickups(dt, t) {
         const board = mesh.userData.board;
         if (board) board.rotation.y += dt * 2.4;
         mesh.position.y = Math.sin(t * 2.3 + p.phase) * 0.16;
+        if (p.type === 'shield') mesh.position.y += 0.32;
       } else if (p.type === 'star') {
         const s = 1.35 + Math.sin(t * 3.2 + p.phase) * 0.12;
         mesh.scale.setScalar(s);

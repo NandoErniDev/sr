@@ -1,6 +1,6 @@
 import {
   THREE, G, player, cops, shells, heli, scene, save, BLOCK, ROAD_W,
-  clamp, damp, wrapAngle, events, TARGET_COPS, dist2,
+  clamp, damp, wrapAngle, events, TARGET_COPS, dist2, registerCombo,
 } from './state.js';
 import { addBox, buildCarModel, mat, updateCarWheels } from './models.js';
 import { destroyCollider, eachColliderNear, pointBlocked } from './world.js';
@@ -140,8 +140,9 @@ function killCop(cop) {
     power: cop.type === 'tank' ? 1.8 : cop.type === 'army' ? 1.25 : 1,
   });
   if (cop.type === 'tank') tankSpawned = false;
+  const mult = registerCombo();
   G.copsKilled += 1;
-  G.cash += cop.cash;
+  G.cash += Math.round(cop.cash * mult);
   spawnExplosion(cop.x, cop.z, cop.type === 'tank' ? 1.8 : 1);
   Sound.explosion();
   if (events.onCopKilled) events.onCopKilled(cop);

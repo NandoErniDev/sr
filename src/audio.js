@@ -164,6 +164,32 @@ export const Sound = {
     tone(72, 0.16, 'sine', 0.12);
   },
 
+  boost() {
+    if (!ensure()) return;
+    noise(0.42, 0.2, 2400, 1.5);
+    tone(150, 0.34, 'sawtooth', 0.05);
+    tone(240, 0.28, 'sawtooth', 0.04, 0.05);
+  },
+
+  shield() {
+    if (!ensure()) return;
+    tone(520, 0.12, 'sine', 0.06);
+    tone(780, 0.16, 'sine', 0.05, 0.06);
+    tone(1040, 0.22, 'triangle', 0.04, 0.12);
+  },
+
+  cannon() {
+    if (!ensure()) return;
+    noise(0.3, 0.3, 640, 0.7);
+    tone(84, 0.26, 'square', 0.1);
+  },
+
+  rocket() {
+    if (!ensure()) return;
+    noise(0.35, 0.22, 1800, 1.3);
+    tone(190, 0.22, 'sawtooth', 0.05);
+  },
+
   explosion() {
     if (!ensure()) return;
     noise(0.55, 0.36, 1400, 0.65);

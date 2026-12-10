@@ -1,5 +1,5 @@
 import {
-  THREE, G, player, airCops, scene, clamp, damp, wrapAngle,
+  THREE, G, player, airCops, scene, clamp, damp, wrapAngle, registerCombo,
 } from './state.js';
 import { addBox, buildHelicopterModel, mat } from './models.js';
 import { spawnExplosion, spawnSparks, spawnSmoke } from './fx.js';
@@ -177,8 +177,9 @@ function killAirCop(cop) {
     spinZ: (Math.random() - 0.5) * 7,
     life: 8,
   });
+  const mult = registerCombo();
   G.copsKilled += 1;
-  G.cash += 25;
+  G.cash += 25 * mult;
   G.shake = Math.min(1.4, G.shake + 0.65);
   spawnSparks(cop.x, cop.alt + 1.4, cop.z, 26);
   for (let i = 0; i < 4; i++) {

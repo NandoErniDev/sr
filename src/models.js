@@ -509,27 +509,95 @@ function buildSUV(group, color, accent, kind) {
   }
 }
 
-function buildTank(group, color) {
+function buildTank(group, color, accent) {
   const body = mat(color);
+  const trim = mat(accent || 0x3f4a37);
   addBox(group, 2.0, 0.7, 3.8, 0, 0.85, 0, body);
   addBox(group, 0.65, 0.85, 4.3, -1.15, 0.5, 0, darkMaterial);
   addBox(group, 0.65, 0.85, 4.3, 1.15, 0.5, 0, darkMaterial);
   addBox(group, 1.7, 0.55, 1.7, 0, 1.45, -0.1, body);
-  addBox(group, 0.5, 0.5, 0.5, 0, 1.9, -0.1, mat(0x5d6b4c));
-  const barrel = addCylinder(group, 0.11, 0.13, 2.8, 0, 1.5, 1.55, mat(0x3f4a37), 8);
+  addBox(group, 0.5, 0.5, 0.5, 0, 1.9, -0.1, trim);
+  const barrel = addCylinder(group, 0.11, 0.13, 2.8, 0, 1.5, 1.55, trim, 8);
   barrel.rotation.x = Math.PI / 2;
   addWheels(group, 0.55, 0.4, 1.3, 1.35, -1.35);
   group.userData.isTank = true;
+}
+
+function buildRally(group, color, accent) {
+  const body = mat(color);
+  const stripe = mat(accent);
+  addBox(group, 1.9, 0.5, 3.9, 0, 0.82, 0, body);
+  addBox(group, 1.84, 0.16, 1.35, 0, 1.08, 1.15, body);
+  addBox(group, 0.5, 0.1, 1.9, 0, 1.1, -0.05, stripe);
+  addBox(group, 1.56, 0.56, 1.55, 0, 1.3, -0.35, glassMaterial);
+  addBox(group, 1.62, 0.1, 1.62, 0, 1.6, -0.35, body);
+  addBox(group, 0.95, 0.14, 0.42, 0, 1.68, 0.15, mat(0x252b2e));
+  addBox(group, 1.96, 0.16, 0.2, 0, 0.58, 1.96, darkMaterial);
+  addBox(group, 1.96, 0.16, 0.2, 0, 0.58, -1.96, darkMaterial);
+  addBox(group, 0.44, 0.16, 0.1, -0.58, 0.9, 1.97, headlightMaterial);
+  addBox(group, 0.44, 0.16, 0.1, 0.58, 0.9, 1.97, headlightMaterial);
+  addBox(group, 0.38, 0.14, 0.09, -0.6, 0.9, -1.97, taillightMaterial);
+  addBox(group, 0.38, 0.14, 0.09, 0.6, 0.9, -1.97, taillightMaterial);
+  addBox(group, 0.34, 0.32, 0.12, 0, 1.18, -1.72, mat(0xf7f2e0));
+  addWheels(group, 0.52, 0.36, 1.0, 1.32, -1.32);
+}
+
+function buildMonster(group, color, accent) {
+  const body = mat(color);
+  const cage = mat(accent);
+  addBox(group, 2.2, 0.62, 4.2, 0, 1.28, 0, body);
+  addBox(group, 2.0, 0.2, 1.4, 0, 1.62, 1.2, body);
+  addBox(group, 1.72, 0.62, 1.7, 0, 1.78, -0.3, glassMaterial);
+  addBox(group, 1.78, 0.12, 1.78, 0, 2.13, -0.3, cage);
+  addBox(group, 0.1, 0.66, 0.1, -0.72, 2.2, 0.6, cage);
+  addBox(group, 0.1, 0.66, 0.1, 0.72, 2.2, 0.6, cage);
+  addBox(group, 0.1, 0.66, 0.1, -0.72, 2.2, -1.1, cage);
+  addBox(group, 0.1, 0.66, 0.1, 0.72, 2.2, -1.1, cage);
+  addBox(group, 1.6, 0.1, 0.1, 0, 2.5, 0.6, cage);
+  addBox(group, 0.26, 0.9, 0.26, -1.24, 0.8, 1.1, darkMaterial);
+  addBox(group, 0.26, 0.9, 0.26, 1.24, 0.8, 1.1, darkMaterial);
+  addBox(group, 0.26, 0.9, 0.26, -1.24, 0.8, -1.1, darkMaterial);
+  addBox(group, 0.26, 0.9, 0.26, 1.24, 0.8, -1.1, darkMaterial);
+  addBox(group, 2.24, 0.18, 0.24, 0, 0.9, 2.12, darkMaterial);
+  addBox(group, 2.24, 0.18, 0.24, 0, 0.9, -2.12, darkMaterial);
+  addBox(group, 0.5, 0.18, 0.1, -0.64, 1.18, 2.13, headlightMaterial);
+  addBox(group, 0.5, 0.18, 0.1, 0.64, 1.18, 2.13, headlightMaterial);
+  addBox(group, 0.4, 0.16, 0.09, -0.68, 1.18, -2.13, taillightMaterial);
+  addBox(group, 0.4, 0.16, 0.09, 0.68, 1.18, -2.13, taillightMaterial);
+  addWheels(group, 0.78, 0.58, 1.16, 1.32, -1.32);
+}
+
+function buildBus(group, color, accent) {
+  const body = mat(color);
+  const trim = mat(accent || 0x243037);
+  addBox(group, 2.34, 1.55, 6.6, 0, 1.24, 0, body);
+  addBox(group, 2.4, 0.4, 6.4, 0, 0.62, 0, trim);
+  addBox(group, 2.3, 0.56, 0.08, 0, 1.62, 3.3, glassMaterial);
+  addBox(group, 1.98, 0.52, 0.12, 0, 1.7, 3.31, glassMaterial);
+  addBox(group, 0.08, 0.62, 5.6, -1.18, 1.62, -0.25, glassMaterial);
+  addBox(group, 0.08, 0.62, 5.6, 1.18, 1.62, -0.25, glassMaterial);
+  addBox(group, 2.38, 0.1, 6.62, 0, 2.06, 0, trim);
+  addBox(group, 0.16, 1.1, 0.9, -1.2, 1.3, 2.2, mat(0x1c2226));
+  addBox(group, 0.6, 0.3, 0.1, 0, 2.18, 3.24, mat(0x1a1a1a));
+  addBox(group, 0.46, 0.18, 0.1, -0.7, 0.9, 3.31, headlightMaterial);
+  addBox(group, 0.46, 0.18, 0.1, 0.7, 0.9, 3.31, headlightMaterial);
+  addBox(group, 0.42, 0.18, 0.09, -0.72, 0.94, -3.31, taillightMaterial);
+  addBox(group, 0.42, 0.18, 0.09, 0.72, 0.94, -3.31, taillightMaterial);
+  addWheels(group, 0.54, 0.4, 1.12, 2.2, -2.2);
 }
 
 export function buildCarModel(kind = 'sedan', color = 0xffffff, accent = 0x222222) {
   const group = new THREE.Group();
   group.userData.kind = kind;
   group.userData.lights = [];
-  addShadow(group, 5.3, 3.2, 0.45);
-  if (kind === 'tank') buildTank(group, color);
+  const shadowSize = kind === 'bus' ? [8.2, 4.6] : kind === 'monster' || kind === 'tank' ? [6.2, 4.2] : [5.3, 3.2];
+  addShadow(group, shadowSize[0], shadowSize[1], 0.45);
+  if (kind === 'tank') buildTank(group, color, accent);
   else if (kind === 'pickup') buildPickup(group, color, accent);
   else if (kind === 'muscle') buildMuscle(group, color, accent);
+  else if (kind === 'rally') buildRally(group, color, accent);
+  else if (kind === 'monster') buildMonster(group, color, accent);
+  else if (kind === 'bus') buildBus(group, color, accent);
   else if (kind === 'suv') buildSUV(group, color, accent, 'suv');
   else if (kind === 'swat') buildSUV(group, color, accent, 'swat');
   else if (kind === 'army') buildSUV(group, color, accent, 'army');
@@ -832,6 +900,28 @@ export function createHealthPickup() {
   addBox(group, 1.15, 0.8, 0.35, 0, 1.05, 0, mat(0x3ea34b));
   addBox(group, 0.72, 0.18, 0.38, 0, 1.05, 0, mat(0xf7fbef));
   addBox(group, 0.18, 0.7, 0.38, 0, 1.05, 0, mat(0xf7fbef));
+  group.userData.radius = 1.2;
+  return group;
+}
+
+export function createShieldPickup() {
+  const group = new THREE.Group();
+  const ring = new THREE.Mesh(
+    new THREE.RingGeometry(0.62, 1.02, 20),
+    new THREE.MeshBasicMaterial({
+      color: 0x6fe6ff, transparent: true, opacity: 0.55, side: THREE.DoubleSide, depthWrite: false,
+    }),
+  );
+  ring.rotation.x = -Math.PI / 2;
+  ring.position.y = 0.06;
+  group.add(ring);
+  const disc = new THREE.Mesh(cylGeo(0.62, 0.62, 0.2, 6), mat(0x2fb9dd));
+  disc.position.y = 0.72;
+  group.add(disc);
+  const inner = new THREE.Mesh(cylGeo(0.36, 0.36, 0.26, 6), mat(0xd6f9ff));
+  inner.position.y = 0.76;
+  group.add(inner);
+  group.userData.board = disc;
   group.userData.radius = 1.2;
   return group;
 }

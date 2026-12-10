@@ -1,5 +1,6 @@
 import {
   THREE, DOM, CARS, CAR_BY_ID, save, G, player, camera, clamp, formatMoney,
+  abilityForKind, ABILITY_NAMES, comboMultiplier,
 } from './state.js';
 
 let actions = {};
@@ -32,6 +33,10 @@ export function initUI(callbacks = {}) {
   bind(DOM.interact, () => {
     if (actions.interact) actions.interact();
     DOM.interact.blur();
+  });
+  bind(DOM.btnAbility, () => {
+    if (actions.ability) actions.ability();
+    DOM.btnAbility.blur();
   });
   bind(DOM.btnSound, () => {
     if (actions.toggleSound) actions.toggleSound();
@@ -70,6 +75,7 @@ export function setScreen(name) {
   }
   DOM.hud.classList.toggle('hidden', !(name === 'playing' || name === 'paused' || name === 'dying'));
   if (DOM.interact && name !== 'playing') DOM.interact.classList.add('hidden');
+  if (DOM.btnAbility && name !== 'playing') DOM.btnAbility.classList.add('hidden');
   if (name === 'menu') refreshMenu();
 }
 
@@ -132,6 +138,50 @@ export function updateHUD() {
     DOM.interact.classList.toggle('hidden', !hint);
     if (hint) DOM.interactText.textContent = hint;
   }
+  updateAbility();
+  updateCombo();
+  updateShield();
+}
+
+function updateAbility() {
+  const btn = DOM.btnAbility;
+  if (!btn) return;
+  const show = G.mode === 'playing' && !player.dead && !player.onFoot;
+  btn.classList.toggle('hidden', !show);
+  if (!show) return;
+  const ability = abilityForKind(player.rideKind);
+  const name = ABILITY_NAMES[ability] || 'SPEZIAL';
+  if (DOM.abilityName && DOM.abilityName.textContent !== name) DOM.abilityName.textContent = name;
+  const max = Math.max(0.001, player.abilityMax || 8);
+  const cd = Math.max(0, player.abilityCd || 0);
+  const ready = cd < 0.05;
+  const ratio = clamp(1 - cd / max, 0, 1);
+  if (DOM.abilityFill) DOM.abilityFill.style.transform = `scaleX(${ratio.toFixed(3)})`;
+  if (DOM.abilityHint) DOM.abilityHint.textContent = ready ? 'BEREIT' : `${cd.toFixed(1)}s`;
+  btn.classList.toggle('ready', ready);
+  btn.classList.toggle('cooling', !ready);
+  btn.setAttribute('aria-label', `${name} ${ready ? 'bereit' : 'lädt'}`);
+}
+
+function updateCombo() {
+  if (!DOM.hudCombo) return;
+  const active = G.mode === 'playing' && G.combo >= 2;
+  DOM.hudCombo.classList.toggle('hidden', !active);
+  if (!active) return;
+  if (DOM.hudComboX) DOM.hudComboX.textContent = `×${comboMultiplier()}`;
+  if (DOM.hudComboCount) DOM.hudComboCount.textContent = `KOMBO ${G.combo}`;
+  if (DOM.hudComboFill) {
+    DOM.hudComboFill.style.transform = `scaleX(${clamp(G.comboT / 4.5, 0, 1).toFixed(3)})`;
+  }
+}
+
+function updateShield() {
+  if (!DOM.hudShield) return;
+  const active = G.mode === 'playing' && player.shieldT > 0 && !player.dead;
+  DOM.hudShield.classList.toggle('hidden', !active);
+  if (active && DOM.hudShieldTime) {
+    DOM.hudShieldTime.textContent = `${Math.ceil(player.shieldT)}s`;
+  }
 }
 
 export function toast(text, kind = '', duration = 1.8) {
@@ -170,6 +220,7 @@ export function showOver(reason) {
   DOM.overScore.textContent = Math.floor(G.score).toLocaleString('de-DE');
   DOM.overCash.textContent = `$${formatMoney(G.lastCash)}`;
   DOM.overDistance.textContent = `${Math.floor(G.distance).toLocaleString('de-DE')} m`;
+  if (DOM.overCombo) DOM.overCombo.textContent = String(G.comboBest);
   DOM.overBest.textContent = Math.floor(save.best).toLocaleString('de-DE');
   DOM.newBest.classList.toggle('hidden', !G.newBest);
   setScreen('over');
@@ -217,11 +268,13 @@ export function refreshGarage() {
           : `$${car.price}`;
     const speed = Math.round(clamp(car.top / 40, 0, 1) * 100);
     const grip = Math.round(clamp(car.grip / 10, 0, 1) * 100);
-    const armor = Math.round(clamp(car.health / 160, 0, 1) * 100);
+    const armor = Math.round(clamp(car.health / 200, 0, 1) * 100);
+    const ability = car.ability || abilityForKind(car.kind);
+    const abilityName = car.abilityName || ABILITY_NAMES[ability] || 'SPEZIAL';
     return `
       <article class="car-card ${selected ? 'selected' : ''} ${owned ? 'owned' : ''}">
         <div class="car-preview">
-          <div class="toy-car ${car.kind === 'muscle' ? 'muscle' : ''}" style="--car:${color};--accent:${accent}">
+          <div class="toy-car ${car.kind}" style="--car:${color};--accent:${accent}">
             <span class="body"></span>
             <span class="wheel l1"></span><span class="wheel r1"></span>
             <span class="wheel l2"></span><span class="wheel r2"></span>
@@ -229,6 +282,7 @@ export function refreshGarage() {
         </div>
         <h3>${car.name}</h3>
         <p class="car-tag">${owned ? (selected ? 'AKTIV' : 'FREIGESCHALTET') : car.tag}</p>
+        <div class="car-ability ability-${ability}"><span aria-hidden="true"></span>${abilityName}</div>
         <div class="car-stats">
           <div><span>TEMPO</span><i><em style="width:${speed}%"></em></i></div>
           <div><span>GRIP</span><i><em style="width:${grip}%"></em></i></div>
