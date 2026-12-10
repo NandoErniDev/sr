@@ -1,0 +1,176 @@
+<!doctype html>
+<html lang="de">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no" />
+  <meta name="theme-color" content="#79c84a" />
+  <meta name="description" content="WANTED – Top-down Verfolgungsjagd: flüchte vor der Polizei, klaue den Helikopter und baue deinen Fuhrpark aus." />
+  <meta property="og:title" content="WANTED — Flucht vor der Polizei" />
+  <meta property="og:description" content="Top-down Verfolgungsjagd: flüchte vor der Polizei, klaue den Helikopter und baue deinen Fuhrpark aus." />
+  <meta property="og:type" content="website" />
+  <title>WANTED — Flucht vor der Polizei</title>
+  <link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='14' fill='%23111418'/%3E%3Ctext x='32' y='47' font-size='40' font-family='Arial,sans-serif' font-weight='900' text-anchor='middle' fill='%23ffd23f'%3EW%3C/text%3E%3C/svg%3E" />
+  <link rel="stylesheet" href="style.css?v=54" />
+</head>
+<body>
+  <div id="app">
+    <canvas id="game" aria-label="WANTED Spielwelt"></canvas>
+
+    <div id="hud" class="hud hidden">
+      <div class="hud-score">
+        <b id="hudScore">0</b>
+        <div class="hud-health" id="hudHealth">
+          <span class="health-label">AUTO</span>
+          <i><em id="hudHealthFill"></em></i>
+        </div>
+      </div>
+
+      <div class="hud-stars" id="hudStars" aria-label="Fahndungsstufe"></div>
+
+      <div class="hud-minimap" aria-label="Minikarte">
+        <canvas id="minimap" width="180" height="180"></canvas>
+      </div>
+
+      <button class="hud-interact hidden" id="hudInteract" aria-label="Fahrzeug ein- oder aussteigen">
+        <kbd>E</kbd><span id="hudInteractText">AUSSTEIGEN</span>
+      </button>
+
+      <div class="hud-right">
+        <div class="hud-cash"><i class="bill" aria-hidden="true"></i><b id="hudCash">0</b></div>
+        <button class="icon-btn pause-btn" id="btnPause" aria-label="Pause">
+          <span></span><span></span>
+        </button>
+      </div>
+
+      <div class="toast" id="toast"></div>
+      <div class="popups" id="popups"></div>
+      <div class="damage-vignette" id="hurt"></div>
+    </div>
+
+    <div id="menu" class="screen menu">
+      <div class="menu-top">
+        <div class="menu-stat">
+          <span>REKORD</span>
+          <b id="menuBest">0</b>
+        </div>
+        <div class="hud-cash big"><i class="bill" aria-hidden="true"></i><b id="menuCash">0</b></div>
+      </div>
+
+      <div class="logo">
+        <div class="logo-kicker">TOP-DOWN CHASE</div>
+        <h1>WANTED</h1>
+        <p class="logo-tagline">FLUCHT VOR DER POLIZEI</p>
+        <p class="menu-lead">Klaue den Helikopter, schüttle die Fahndung ab und baue dir deinen Fuhrpark auf.</p>
+        <ul class="menu-features">
+          <li><b>6</b> FAHNDUNGSSTUFEN</li>
+          <li><b>4</b> FAHRZEUGE</li>
+          <li><b>1</b> HELIKOPTER</li>
+        </ul>
+      </div>
+
+      <div class="menu-bottom">
+        <div class="menu-actions">
+          <button id="btnStart" class="play-btn">LOSFAHREN</button>
+          <button id="btnGarage" class="garage-open">
+            <span class="car-icon" aria-hidden="true">
+              <svg viewBox="0 0 64 32"><path d="M7 22h50l-3-9-8-6H20l-7 7-6 2z" fill="currentColor"/><path d="M22 9h9v7H15zM34 9h11l6 6v1H34z" fill="#0e1114" opacity=".55"/><circle cx="17" cy="24" r="5" fill="#101214"/><circle cx="47" cy="24" r="5" fill="#101214"/></svg>
+            </span>
+            <span class="garage-open-text"><em>GARAGE</em><b id="menuCar">PICKUP</b></span>
+          </button>
+        </div>
+
+        <p class="menu-hint">A / D ODER PFEILE LENKEN · S BREMSEN · E EIN-/AUSSTEIGEN · LEERTASTE DRIFT/SPRINT</p>
+        <p class="menu-sub">Am Helipad (H auf der Karte) wartet dein Helikopter. Steig ein – die Polizei schickt eigene Helikopter und beschießt dich.</p>
+      </div>
+    </div>
+
+    <div id="garage" class="screen garage hidden">
+      <div class="garage-card">
+        <header class="garage-head">
+          <div>
+            <span class="kicker">DEIN FUHRPARK</span>
+            <h2>GARAGE</h2>
+          </div>
+          <div class="garage-head-right">
+            <div class="hud-cash"><i class="bill" aria-hidden="true"></i><b id="garageCash">0</b></div>
+            <button class="icon-btn close-btn" id="btnGarageClose" aria-label="Garage schliessen">×</button>
+          </div>
+        </header>
+        <div class="garage-list" id="garageList"></div>
+        <p class="garage-foot">Jeder Run zahlt dein gesammeltes Geld auf die Kasse ein.</p>
+      </div>
+    </div>
+
+    <div id="pause" class="screen pause hidden">
+      <div class="pause-card">
+        <span class="kicker">MOTOR AUS</span>
+        <h2>PAUSE</h2>
+        <div class="pause-actions">
+          <button class="play-btn small" id="btnResume">WEITER</button>
+          <button class="ghost-btn" id="btnRestartPause">NEUER RUN</button>
+          <button class="ghost-btn" id="btnMenuPause">HAUPTMENÜ</button>
+        </div>
+        <div class="pause-row">
+          <button class="icon-btn sound-btn" id="btnSound" aria-label="Ton umschalten">
+            <span class="sound-on" aria-hidden="true">🔊</span><span class="sound-off" aria-hidden="true">🔇</span>
+          </button>
+          <p>A / D LENKEN · S BREMSEN · LEERTASTE DRIFT/SPRINT · ESC PAUSE</p>
+        </div>
+      </div>
+    </div>
+
+    <div id="over" class="screen over hidden">
+      <div class="over-wrap">
+        <div class="over-badge" id="overBadge">FAHNDUNG BEENDET</div>
+        <h2 id="overTitle">ARRESTED</h2>
+        <p id="overSub">Die Polizei hat dich geschnappt.</p>
+        <div class="over-stats">
+          <div><span>PUNKTE</span><b id="overScore">0</b></div>
+          <div><span>GELD</span><b id="overCash">0</b></div>
+          <div><span>DISTANZ</span><b id="overDistance">0 m</b></div>
+          <div><span>REKORD</span><b id="overBest">0</b></div>
+        </div>
+        <div class="over-actions">
+          <button class="play-btn" id="btnRetry">NOCHMAL</button>
+          <button class="ghost-btn" id="btnGarageOver">GARAGE</button>
+          <button class="ghost-btn" id="btnMenuOver">MENÜ</button>
+        </div>
+        <div class="new-best hidden" id="newBest">NEUER REKORD</div>
+      </div>
+    </div>
+
+    <div id="fatal" class="fatal hidden">
+      <div>
+        <h3>Das Spiel konnte nicht starten</h3>
+        <p id="fatalMsg"></p>
+        <button onclick="location.reload()">NEU LADEN</button>
+      </div>
+    </div>
+
+    <div id="loading" class="loading">
+      <div class="load-mark">WANTED</div>
+      <div class="load-bar"><i></i></div>
+      <p>STADT WIRD GEBAUT …</p>
+    </div>
+  </div>
+
+  <script>
+    window.addEventListener('error', function (event) {
+      var box = document.getElementById('fatal');
+      var msg = document.getElementById('fatalMsg');
+      if (!box || !msg) return;
+      box.classList.remove('hidden');
+      msg.textContent = (event.message || 'Unbekannter Fehler') +
+        (event.filename ? '\n' + event.filename + ':' + (event.lineno || 0) : '');
+    });
+    window.addEventListener('unhandledrejection', function (event) {
+      var box = document.getElementById('fatal');
+      var msg = document.getElementById('fatalMsg');
+      if (!box || !msg) return;
+      box.classList.remove('hidden');
+      msg.textContent = String(event.reason && event.reason.stack || event.reason);
+    });
+  </script>
+  <script type="module" src="game.js"></script>
+</body>
+</html>
